@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+:root {
+  --sm-canvas: #F7F7F5;
+  --sm-surface: #FFFFFF;
+  --sm-well: #F1F1EE;
+  --sm-line: #E6E6E2;
+  --sm-line-strong: #D4D4CE;
+  --sm-ink-strong: #18181B;
+  --sm-ink: #3F3F46;
+  --sm-ink-muted: #71717A;
+  --sm-accent: #1D4ED8;
+  --sm-accent-hover: #1E40AF;
+  --sm-accent-soft: #EFF6FF;
+}
+
+@layer base {
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--sm-canvas);
+    color: var(--sm-ink-strong);
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
