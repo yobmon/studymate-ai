@@ -83,6 +83,7 @@ def create_quiz_or_exam(
         question_types=list(payload.question_types),
         document_text=material.extracted_text if material else None,
         document_title=material.title if material else None,
+        provider=payload.ai_provider or user.ai_provider,
     )
 
     default_title = (
@@ -135,6 +136,7 @@ def grade_and_save_attempt(
                 question_text=q.question_text,
                 correct_answer=q.correct_answer,
                 student_answer=answer_map.get(q.id, ""),
+                provider=user.ai_provider,
             )
             return q.id, grade.is_correct, grade.feedback
 

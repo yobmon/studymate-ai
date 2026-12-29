@@ -14,6 +14,7 @@ export default function SettingsPage() {
     major_or_focus: '',
     study_goal: '',
     daily_target_minutes: 60,
+    ai_provider: 'gemini',
   });
   const [saving, setSaving] = useState(false);
 
@@ -25,6 +26,7 @@ export default function SettingsPage() {
         major_or_focus: user.major_or_focus || '',
         study_goal: user.study_goal || '',
         daily_target_minutes: user.daily_target_minutes || 60,
+        ai_provider: user.ai_provider || 'gemini',
       });
     }
   }, [user]);
@@ -99,16 +101,29 @@ export default function SettingsPage() {
             />
           </div>
 
-          <div>
-            <label className="block text-[12.5px] font-medium text-[#3F3F46] mb-1">Daily study target (minutes)</label>
-            <input
-              type="number"
-              min={10}
-              max={720}
-              value={form.daily_target_minutes}
-              onChange={(e) => setForm({ ...form, daily_target_minutes: e.target.value })}
-              className="w-36 rounded-lg border border-[#E6E6E2] px-3 py-2 text-[13.5px] tabular-nums focus:outline-none focus:border-[#1D4ED8]"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-[12.5px] font-medium text-[#3F3F46] mb-1">Daily study target (minutes)</label>
+              <input
+                type="number"
+                min={10}
+                max={720}
+                value={form.daily_target_minutes}
+                onChange={(e) => setForm({ ...form, daily_target_minutes: e.target.value })}
+                className="w-full rounded-lg border border-[#E6E6E2] px-3 py-2 text-[13.5px] tabular-nums focus:outline-none focus:border-[#1D4ED8]"
+              />
+            </div>
+            <div>
+              <label className="block text-[12.5px] font-medium text-[#3F3F46] mb-1">Default AI model</label>
+              <select
+                value={form.ai_provider}
+                onChange={(e) => setForm({ ...form, ai_provider: e.target.value })}
+                className="w-full rounded-lg border border-[#E6E6E2] bg-white px-3 py-2 text-[13.5px] focus:outline-none focus:border-[#1D4ED8]"
+              >
+                <option value="gemini">Google Gemini (Cloud)</option>
+                <option value="ollama">Local Ollama (qwen3)</option>
+              </select>
+            </div>
           </div>
 
           <div className="pt-2">

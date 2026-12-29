@@ -5,9 +5,11 @@ import DashboardLayout from '../layouts/DashboardLayout';
 import QuizQuestionCard from '../components/QuizQuestionCard';
 import ExamTimer from '../components/ExamTimer';
 import { documentsApi, examsApi, getErrorMessage } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
 export default function PracticeExamPage() {
+  const { user } = useAuth();
   const [docs, setDocs] = useState([]);
   const [examList, setExamList] = useState([]);
   const [form, setForm] = useState({
@@ -18,6 +20,7 @@ export default function PracticeExamPage() {
     num_questions: 10,
     duration_minutes: 20,
     question_types: ['multiple_choice', 'true_false'],
+    ai_provider: user?.ai_provider || 'gemini',
   });
   const [generating, setGenerating] = useState(false);
   const [activeExam, setActiveExam] = useState(null);
@@ -281,7 +284,18 @@ export default function PracticeExamPage() {
             </div>
           </div>
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <label className="text-[12px] font-medium text-[#52525B]">AI model:</label>
+              <select
+                value={form.ai_provider}
+                onChange={(e) => setForm({ ...form, ai_provider: e.target.value })}
+                className="rounded-lg border border-[#E6E6E2] px-2.5 py-1 text-[12.5px] bg-white"
+              >
+                <option value="gemini">Gemini</option>
+                <option value="ollama">Ollama (qwen3)</option>
+              </select>
+            </div>
             <button
               type="submit"
               disabled={generating}

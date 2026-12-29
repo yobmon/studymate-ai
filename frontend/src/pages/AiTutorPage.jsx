@@ -5,15 +5,18 @@ import ChatMessage from '../components/ChatMessage';
 import ChatInput from '../components/ChatInput';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { documentsApi, getErrorMessage, tutorApi } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
 export default function AiTutorPage() {
+  const { user } = useAuth();
   const [conversations, setConversations] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [documents, setDocuments] = useState([]);
   const [subject, setSubject] = useState('General');
   const [materialId, setMaterialId] = useState('');
+  const [aiProvider, setAiProvider] = useState(user?.ai_provider || 'gemini');
   const [loadingList, setLoadingList] = useState(true);
   const [sending, setSending] = useState(false);
   const bottomRef = useRef(null);
@@ -83,6 +86,7 @@ export default function AiTutorPage() {
         conversation_id: activeId,
         subject,
         material_id: materialId ? Number(materialId) : null,
+        ai_provider: aiProvider,
       });
       setMessages((prev) => [
         ...prev.filter((m) => m.id !== tempUserMsg.id),
@@ -182,6 +186,17 @@ export default function AiTutorPage() {
                     {doc.title}
                   </option>
                 ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-2 ml-auto">
+              <label className="text-[12px] font-medium text-[#71717A]">Model</label>
+              <select
+                value={aiProvider}
+                onChange={(e) => setAiProvider(e.target.value)}
+                className="text-[12.5px] rounded-md border border-[#E6E6E2] bg-white px-2.5 py-1 font-medium text-[#18181B]"
+              >
+                <option value="gemini">Gemini</option>
+                <option value="ollama">Ollama (qwen3)</option>
               </select>
             </div>
           </div>
