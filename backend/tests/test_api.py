@@ -1,3 +1,4 @@
+from app.core.config import settings
 from app.services.ai_service import (
     ChapterSummaryItem,
     DefinitionItem,
@@ -274,3 +275,233 @@ def test_quiz_exam_and_progress_flow(client, monkeypatch):
     assert insights.status_code == 200
     assert insights.json()["based_on_attempts"] == 1
     assert "Strong start" in insights.json()["plan_summary"]
+
+
+def _install_mock_quiz_ai(monkeypatch) -> dict[str, int]:
+    """Mock quiz generation and short-answer grading while forbidding real Gemini calls."""
+    calls = {"generate": 0, "grade": 0}
+
+    def forbid_real_gemini(*args, **kwargs):
+        raise AssertionError("Real Gemini API must not be invoked during unit tests")
+
+    def fake_generate_quiz(**kwargs):
+        calls["generate"] += 1
+        return GeneratedQuizOutput(
+            questions=[
+                GeneratedQuestionItem(
+                    question_type="multiple_choice",
+                    question_text="What is 2 + 2?",
+                    options=["3", "4", "5", "6"],
+                    correct_answer="4",
+                    explanation="2 plus 2 equals 4.",
+                ),
+                GeneratedQuestionItem(
+                    question_type="true_false",
+                    question_text="The Earth orbits the Sun.",
+                    options=["True", "False"],
+                    correct_answer="True",
+                    explanation="Earth revolves around the Sun.",
+                ),
+                GeneratedQuestionItem(
+                    question_type="short_answer",
+                    question_text="Define photosynthesis briefly.",
+                    options=None,
+                    correct_answer="Plants convert light into chemical energy.",
+                    explanation="Chlorophyll captures sunlight to synthesize glucose.",
+                ),
+            ]
+        )
+
+    def fake_grade_short_answer(**kwargs):
+        calls["grade"] += 1
+        return ShortAnswerGradeOutput(
+            is_correct=True,
+            feedback="Accurate explanation of photosynthesis.",
+        )
+
+    monkeypatch.setattr(ai_service, "_generate", forbid_real_gemini)
+    monkeypatch.setattr(ai_service, "generate_quiz", fake_generate_quiz)
+    monkeypatch.setattr(ai_service, "grade_short_answer", fake_grade_short_answer)
+    return calls
+
+
+def _sample_answers(assessment: dict, mc_answer: str = "4") -> list[dict]:
+    return [
+        {"question_id": assessment["questions"][0]["id"], "answer": mc_answer},
+        {"question_id": assessment["questions"][1]["id"], "answer": "True"},
+        {
+            "question_id": assessment["questions"][2]["id"],
+            "answer": "Plants convert sunlight into chemical energy.",
+        },
+    ]
+
+
+def _create_assessment(
+    client,
+    token: str,
+    *,
+    is_exam: bool = False,
+    subject: str = "Science",
+    difficulty: str = "medium",
+    duration_minutes: int = 15,
+) -> dict:
+    endpoint = "/api/exams/generate" if is_exam else "/api/quizzes/generate"
+    payload = {
+        "subject": subject,
+        "difficulty": difficulty,
+        "num_questions": 3,
+        "question_types": ["multiple_choice", "true_false", "short_answer"],
+    }
+    if is_exam:
+        payload["duration_minutes"] = duration_minutes
+    res = client.post(endpoint, headers=auth_headers(token), json=payload)
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
+def _submit_url(assessment_id: int, *, is_exam: bool) -> str:
+    resource = "exams" if is_exam else "quizzes"
+    return f"/api/{resource}/{assessment_id}/submit"
+
+
+def _assert_submission_rate_limit(client, monkeypatch, *, is_exam: bool) -> None:
+    calls = _install_mock_quiz_ai(monkeypatch)
+    monkeypatch.setattr(settings, "ai_rate_limit_per_minute", 3)
+
+    tag = "exam" if is_exam else "quiz"
+    token1, _ = register_and_login(client, email=f"{tag}_u1@example.com")
+    token2, _ = register_and_login(client, email=f"{tag}_u2@example.com")
+
+    assessment1 = _create_assessment(client, token1, is_exam=is_exam, subject="Physics")
+    url1 = _submit_url(assessment1["id"], is_exam=is_exam)
+
+    # Slots 2 and 3 of 3 succeed
+    for _ in range(2):
+        res = client.post(
+            url1,
+            headers=auth_headers(token1),
+            json={"answers": _sample_answers(assessment1), "time_taken_seconds": 60},
+        )
+        assert res.status_code == 200, res.text
+    assert calls["grade"] == 2
+
+    # Slot 4 exceeds limit: returns 429 and does NOT invoke Gemini or save an attempt
+    limited = client.post(
+        url1,
+        headers=auth_headers(token1),
+        json={"answers": _sample_answers(assessment1), "time_taken_seconds": 60},
+    )
+    assert limited.status_code == 429
+    assert "rate limit" in limited.json()["detail"].lower()
+    assert calls["grade"] == 2
+
+    history1 = client.get("/api/progress/history", headers=auth_headers(token1))
+    assert history1.status_code == 200
+    assert len(history1.json()) == 2
+
+    # Independent authenticated user has a separate rate-limit bucket
+    assessment2 = _create_assessment(client, token2, is_exam=is_exam, subject="Physics")
+    res2 = client.post(
+        _submit_url(assessment2["id"], is_exam=is_exam),
+        headers=auth_headers(token2),
+        json={"answers": _sample_answers(assessment2), "time_taken_seconds": 60},
+    )
+    assert res2.status_code == 200
+    assert calls["grade"] == 3
+
+
+def test_successful_quiz_and_exam_submission_grading(client, monkeypatch):
+    calls = _install_mock_quiz_ai(monkeypatch)
+    token, _ = register_and_login(client, email="grading@example.com")
+
+    quiz = _create_assessment(client, token, is_exam=False)
+    quiz_sub = client.post(
+        _submit_url(quiz["id"], is_exam=False),
+        headers=auth_headers(token),
+        json={"answers": _sample_answers(quiz, mc_answer="3"), "time_taken_seconds": 90},
+    )
+    assert quiz_sub.status_code == 200, quiz_sub.text
+    quiz_result = quiz_sub.json()
+    assert quiz_result["is_exam"] is False
+    assert quiz_result["correct_count"] == 2
+    assert quiz_result["score"] == 66.7
+    assert quiz_result["answers_detail"][0]["is_correct"] is False
+    assert quiz_result["answers_detail"][1]["is_correct"] is True
+    assert quiz_result["answers_detail"][2]["ai_evaluated"] is True
+    assert calls["grade"] == 1
+
+    exam = _create_assessment(client, token, is_exam=True, difficulty="hard")
+    exam_sub = client.post(
+        _submit_url(exam["id"], is_exam=True),
+        headers=auth_headers(token),
+        json={"answers": _sample_answers(exam), "time_taken_seconds": 180},
+    )
+    assert exam_sub.status_code == 200, exam_sub.text
+    exam_result = exam_sub.json()
+    assert exam_result["is_exam"] is True
+    assert exam_result["correct_count"] == 3
+    assert exam_result["score"] == 100.0
+    assert exam_result["answers_detail"][0]["is_correct"] is True
+    assert exam_result["answers_detail"][1]["is_correct"] is True
+    assert exam_result["answers_detail"][2]["ai_evaluated"] is True
+    assert calls["grade"] == 2
+
+    attempt_res = client.get(
+        f"/api/exams/attempts/{exam_result['attempt_id']}",
+        headers=auth_headers(token),
+    )
+    assert attempt_res.status_code == 200
+    assert attempt_res.json()["attempt_id"] == exam_result["attempt_id"]
+
+
+def test_quiz_submission_rate_limit_blocks_gemini_and_isolates_users(client, monkeypatch):
+    _assert_submission_rate_limit(client, monkeypatch, is_exam=False)
+
+
+def test_exam_submission_rate_limit_blocks_gemini_and_isolates_users(client, monkeypatch):
+    _assert_submission_rate_limit(client, monkeypatch, is_exam=True)
+
+
+def test_submission_auth_and_ownership_checks_preserved(client, monkeypatch):
+    calls = _install_mock_quiz_ai(monkeypatch)
+    token1, _ = register_and_login(client, email="owner@example.com")
+    token2, _ = register_and_login(client, email="other@example.com")
+
+    quiz = _create_assessment(client, token1, is_exam=False, subject="Math", difficulty="easy")
+    exam = _create_assessment(client, token1, is_exam=True, subject="Math", difficulty="easy")
+
+    # Unauthenticated and invalid-token requests are rejected before rate limit or grading
+    for is_exam, item_id in ((False, quiz["id"]), (True, exam["id"])):
+        url = _submit_url(item_id, is_exam=is_exam)
+        assert client.post(url, json={"answers": []}).status_code == 401
+        assert client.post(url, headers=auth_headers("invalid.jwt.token"), json={"answers": []}).status_code == 401
+        # Another user cannot submit someone else's quiz or exam
+        assert (
+            client.post(
+                url,
+                headers=auth_headers(token2),
+                json={"answers": _sample_answers(exam if is_exam else quiz)},
+            ).status_code
+            == 404
+        )
+
+    assert calls["grade"] == 0
+
+    # Owner's valid submissions still succeed after rejected probes
+    assert (
+        client.post(
+            _submit_url(quiz["id"], is_exam=False),
+            headers=auth_headers(token1),
+            json={"answers": _sample_answers(quiz)},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            _submit_url(exam["id"], is_exam=True),
+            headers=auth_headers(token1),
+            json={"answers": _sample_answers(exam)},
+        ).status_code
+        == 200
+    )
+    assert calls["grade"] == 2

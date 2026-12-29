@@ -258,7 +258,7 @@ def get_quiz(
 def submit_quiz(
     quiz_id: int,
     payload: QuizSubmitRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(rate_limit_ai),
     db: Session = Depends(get_db),
 ):
     quiz = db.scalar(

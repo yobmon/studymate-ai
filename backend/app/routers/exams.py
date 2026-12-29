@@ -104,7 +104,7 @@ def get_exam(
 def submit_exam(
     exam_id: int,
     payload: QuizSubmitRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(rate_limit_ai),
     db: Session = Depends(get_db),
 ):
     exam = db.scalar(
