@@ -18,6 +18,9 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+AIProvider = Literal["gemini", "ollama"]
+
+
 class UserPublic(BaseModel):
     id: int
     full_name: str
@@ -26,6 +29,7 @@ class UserPublic(BaseModel):
     major_or_focus: str | None = None
     study_goal: str | None = None
     daily_target_minutes: int
+    ai_provider: str = "gemini"
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -43,6 +47,7 @@ class ProfileUpdateRequest(BaseModel):
     major_or_focus: str | None = Field(default=None, max_length=120)
     study_goal: str | None = Field(default=None, max_length=500)
     daily_target_minutes: int | None = Field(default=None, ge=10, le=720)
+    ai_provider: AIProvider | None = None
 
 
 # ---------- Documents ----------
@@ -78,6 +83,7 @@ class SummarizeRequest(BaseModel):
         "revision_notes",
         "all",
     ] = "all"
+    ai_provider: AIProvider | None = None
 
 
 class SummarizeResponse(BaseModel):
@@ -98,6 +104,7 @@ class TutorChatRequest(BaseModel):
     conversation_id: int | None = None
     subject: str = Field(default="General", max_length=120)
     material_id: int | None = None
+    ai_provider: AIProvider | None = None
 
 
 class ChatMessageOut(BaseModel):
@@ -144,6 +151,7 @@ class QuizGenerateRequest(BaseModel):
     num_questions: int = Field(default=5, ge=1, le=30)
     question_types: list[QuestionType] = Field(default=["multiple_choice"], min_length=1)
     title: str | None = Field(default=None, max_length=255)
+    ai_provider: AIProvider | None = None
 
 
 class ExamGenerateRequest(QuizGenerateRequest):

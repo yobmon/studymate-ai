@@ -141,7 +141,10 @@ def get_progress_insights(
         "performance_by_subject": overview.performance_by_subject,
         "performance_by_difficulty": overview.performance_by_difficulty,
     }
-    insights = ai_service.generate_learning_insights(performance_payload)
+    insights = ai_service.generate_learning_insights(
+        performance_payload,
+        provider=current_user.ai_provider,
+    )
 
     plan = StudyPlan(
         user_id=current_user.id,

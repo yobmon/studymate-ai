@@ -65,11 +65,12 @@ def test_profile_update(client):
     res = client.put(
         "/api/profile",
         headers=auth_headers(token),
-        json={"study_goal": "Master Algorithms", "daily_target_minutes": 90},
+        json={"study_goal": "Master Algorithms", "daily_target_minutes": 90, "ai_provider": "ollama"},
     )
     assert res.status_code == 200
     assert res.json()["study_goal"] == "Master Algorithms"
     assert res.json()["daily_target_minutes"] == 90
+    assert res.json()["ai_provider"] == "ollama"
 
 
 def test_document_upload_validation_isolation_and_summarization(client, monkeypatch):
@@ -106,7 +107,7 @@ def test_document_upload_validation_isolation_and_summarization(client, monkeypa
     monkeypatch.setattr(
         ai_service,
         "summarize_document",
-        lambda text, title: SummaryOutput(
+        lambda text, title, **kwargs: SummaryOutput(
             short_summary="Cells are the basic unit of life.",
             detailed_summary="Detailed overview of cell structure and mitochondria.",
             key_points=["Mitochondria produce ATP", "Cells have membranes"],
@@ -207,7 +208,7 @@ def test_quiz_exam_and_progress_flow(client, monkeypatch):
     monkeypatch.setattr(
         ai_service,
         "generate_learning_insights",
-        lambda perf: LearningInsightsOutput(
+        lambda perf, **kwargs: LearningInsightsOutput(
             weak_topics=[],
             strong_topics=["Math"],
             recommended_revision=["Keep practicing short-answer explanations"],

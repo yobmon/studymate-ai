@@ -1,16 +1,18 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
+import re
 from typing import Any
 from fastapi import HTTPException, status
-
-logger = logging.getLogger(__name__)
 from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
+import httpx
 from pydantic import BaseModel, Field, ValidationError
 from app.core.config import settings
 from app.services.pdf_service import chunk_text
+
+logger = logging.getLogger(__name__)
 
 
 # ---------- Structured Output Schemas ----------
@@ -60,31 +62,112 @@ class LearningInsightsOutput(BaseModel):
 
 
 class AIService:
-    """Dedicated AI service layer powered by the official Google GenAI (Gemini) SDK."""
+    """Dedicated AI service layer supporting Google Gemini and local Ollama (e.g. qwen3)."""
 
     def __init__(self) -> None:
         self._client: genai.Client | None = None
 
-    def _get_client(self) -> genai.Client:
+    def _get_gemini_client(self) -> genai.Client:
         if not settings.gemini_api_key:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Gemini API key is not configured on the server. Set GEMINI_API_KEY in backend .env.",
+                detail="Gemini API key is not configured on the server. Set GEMINI_API_KEY in backend .env or switch to Local Ollama.",
             )
         if self._client is None:
             self._client = genai.Client(api_key=settings.gemini_api_key)
         return self._client
 
-    def _generate(
+    def _resolve_provider(self, provider: str | None) -> str:
+        chosen = (provider or settings.default_ai_provider or "gemini").lower().strip()
+        if chosen not in ("gemini", "ollama"):
+            return "gemini"
+        return chosen
+
+    def _strip_think_tags(self, text: str) -> str:
+        return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
+
+    def _generate_ollama(
         self,
         system_instruction: str,
-        contents: str | list[types.Content],
+        messages: list[dict[str, str]],
+        temperature: float = 0.4,
+        json_mode: bool = False,
+        max_output_tokens: int | None = None,
+    ) -> str:
+        url = f"{settings.ollama_base_url.rstrip('/')}/api/chat"
+        ollama_messages = [{"role": "system", "content": system_instruction}, *messages]
+        payload: dict[str, Any] = {
+            "model": settings.ollama_model,
+            "messages": ollama_messages,
+            "stream": False,
+            "think": False,
+            "options": {"temperature": temperature},
+        }
+        if max_output_tokens is not None:
+            payload["options"]["num_predict"] = max_output_tokens
+        if json_mode:
+            payload["format"] = "json"
+
+        try:
+            with httpx.Client(timeout=120.0) as http:
+                resp = http.post(url, json=payload)
+        except httpx.ConnectError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Could not connect to local Ollama at {settings.ollama_base_url}. Ensure Ollama is running (e.g. 'ollama run {settings.ollama_model}').",
+            ) from exc
+        except httpx.TimeoutException as exc:
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail="Local Ollama model timed out while generating a response.",
+            ) from exc
+        except Exception as exc:
+            logger.exception("Unexpected error calling Ollama: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Ollama error: {exc}" if settings.debug else "Could not reach local Ollama server.",
+            ) from exc
+
+        if resp.status_code >= 400:
+            err_text = resp.text
+            logger.error("Ollama API error (%s): %s", resp.status_code, err_text)
+            if resp.status_code == 404 or "not found" in err_text.lower():
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail=f"Ollama model '{settings.ollama_model}' was not found. Run 'ollama pull {settings.ollama_model}' first.",
+                )
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Ollama error ({resp.status_code}): {err_text}" if settings.debug else "Local Ollama returned an error.",
+            )
+
+        data = resp.json()
+        raw_content = (data.get("message") or {}).get("content") or ""
+        cleaned = self._strip_think_tags(raw_content)
+        if not cleaned:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Local Ollama returned an empty response.",
+            )
+        return cleaned
+
+    def _generate_gemini(
+        self,
+        system_instruction: str,
+        messages: list[dict[str, str]],
         temperature: float = 0.4,
         json_mode: bool = False,
         response_schema: type[BaseModel] | None = None,
         max_output_tokens: int | None = None,
     ) -> str:
-        client = self._get_client()
+        client = self._get_gemini_client()
+        contents: list[types.Content] = []
+        for msg in messages:
+            role = "model" if msg["role"] == "assistant" else "user"
+            contents.append(
+                types.Content(role=role, parts=[types.Part.from_text(text=msg["content"])])
+            )
+
         config_kwargs: dict[str, Any] = {
             "system_instruction": system_instruction,
             "temperature": temperature,
@@ -108,7 +191,6 @@ class AIService:
                     config=types.GenerateContentConfig(**config_kwargs),
                 )
             except genai_errors.APIError as exc:
-                # Fallback if a specific model/endpoint rejects thinking_config or response_schema
                 err_lower = str(exc).lower()
                 if "thinking_config" in config_kwargs and ("thinking" in err_lower or "budget" in err_lower):
                     config_kwargs.pop("thinking_config", None)
@@ -176,8 +258,41 @@ class AIService:
                 detail=conn_detail,
             ) from exc
 
+    def _generate(
+        self,
+        system_instruction: str,
+        contents: str | list[dict[str, str]],
+        temperature: float = 0.4,
+        json_mode: bool = False,
+        response_schema: type[BaseModel] | None = None,
+        max_output_tokens: int | None = None,
+        provider: str | None = None,
+    ) -> str:
+        messages = (
+            [{"role": "user", "content": contents}]
+            if isinstance(contents, str)
+            else contents
+        )
+        chosen = self._resolve_provider(provider)
+        if chosen == "ollama":
+            return self._generate_ollama(
+                system_instruction=system_instruction,
+                messages=messages,
+                temperature=temperature,
+                json_mode=json_mode,
+                max_output_tokens=max_output_tokens,
+            )
+        return self._generate_gemini(
+            system_instruction=system_instruction,
+            messages=messages,
+            temperature=temperature,
+            json_mode=json_mode,
+            response_schema=response_schema,
+            max_output_tokens=max_output_tokens,
+        )
+
     def _parse_json_model(self, raw_text: str, model_cls: type[BaseModel]) -> Any:
-        cleaned = raw_text.strip()
+        cleaned = self._strip_think_tags(raw_text)
         if cleaned.startswith("```"):
             lines = cleaned.splitlines()
             if lines[0].startswith("```"):
@@ -203,6 +318,7 @@ class AIService:
         subject: str = "General",
         document_title: str | None = None,
         document_text: str | None = None,
+        provider: str | None = None,
     ) -> str:
         system_prompt = (
             "You are StudyMate AI, a patient, encouraging, and professional academic tutor. "
@@ -221,26 +337,22 @@ class AIService:
         else:
             system_prompt += f"\n\nCurrent subject focus: {subject}."
 
-        contents: list[types.Content] = []
-        for msg in history[-10:]:
-            role = "model" if msg["role"] == "assistant" else "user"
-            contents.append(
-                types.Content(role=role, parts=[types.Part.from_text(text=msg["content"])])
-            )
-        contents.append(
-            types.Content(role="user", parts=[types.Part.from_text(text=user_message)])
-        )
+        messages = [
+            *[{"role": m["role"], "content": m["content"]} for m in history[-10:]],
+            {"role": "user", "content": user_message},
+        ]
         return self._generate(
             system_instruction=system_prompt,
-            contents=contents,
+            contents=messages,
             temperature=0.5,
             json_mode=False,
             max_output_tokens=1024,
+            provider=provider,
         )
 
     # ---------- 2. PDF Summarizer (with chunking) ----------
 
-    def summarize_document(self, text: str, title: str) -> SummaryOutput:
+    def summarize_document(self, text: str, title: str, provider: str | None = None) -> SummaryOutput:
         chunks = chunk_text(text, chunk_size=7500, overlap=300)
         if not chunks:
             raise HTTPException(
@@ -263,21 +375,16 @@ class AIService:
                     contents=f"Document: {title} (Part {idx}/{len(limited_chunks)})\n\n{chunk}",
                     temperature=0.2,
                     max_output_tokens=600,
+                    provider=provider,
                 )
                 return f"=== Part {idx} ===\n{note}"
 
-            with ThreadPoolExecutor(max_workers=min(5, len(limited_chunks))) as pool:
+            max_workers = 2 if self._resolve_provider(provider) == "ollama" else min(5, len(limited_chunks))
+            with ThreadPoolExecutor(max_workers=max_workers) as pool:
                 chunk_notes = list(pool.map(_summarize_chunk, enumerate(limited_chunks, start=1)))
             combined_context = "\n\n".join(chunk_notes)
 
         prompt = (
-            f"Analyze the following study material titled '{title}' and return a JSON object with:\n"
-            "- short_summary: concise 3-4 sentence overview\n"
-            "- detailed_summary: well-structured multi-paragraph summary\n"
-            "- key_points: list of key points\n"
-            "- chapter_summaries: list of {chapter, summary}\n"
-            "- definitions: list of {term, definition}\n"
-            "- revision_notes: clean bulleted markdown revision notes\n"
             f"Analyze the following study material titled '{title}' and return a JSON object with this exact structure:\n"
             "{\n"
             '  "short_summary": "Concise 3-4 sentence overview.",\n'
@@ -294,8 +401,8 @@ class AIService:
             contents=f"{prompt}\n\n--- SOURCE TEXT ---\n{combined_context}",
             temperature=0.2,
             json_mode=True,
-            response_schema=SummaryOutput,
             max_output_tokens=2048,
+            provider=provider,
         )
         return self._parse_json_model(raw, SummaryOutput)
 
@@ -310,6 +417,7 @@ class AIService:
         question_types: list[str],
         document_text: str | None = None,
         document_title: str | None = None,
+        provider: str | None = None,
     ) -> GeneratedQuizOutput:
         types_str = ", ".join(question_types)
         source_section = ""
@@ -327,7 +435,6 @@ class AIService:
             "- multiple_choice: exactly 4 concise options; correct_answer matches one option verbatim.\n"
             "- true_false: options = ['True', 'False']; correct_answer = 'True' or 'False'.\n"
             "- short_answer: options = null; concise model answer in correct_answer.\n"
-            "- Keep each explanation to 1-2 crisp sentences."
             "- Keep each explanation to 1-2 crisp sentences.\n"
             'Return JSON: {"questions": [{"question_type": "...", "question_text": "...", "options": [...] | null, "correct_answer": "...", "explanation": "..."}]}'
             f"{source_section}"
@@ -337,8 +444,8 @@ class AIService:
             contents=prompt,
             temperature=0.35,
             json_mode=True,
-            response_schema=GeneratedQuizOutput,
             max_output_tokens=2400,
+            provider=provider,
         )
         return self._parse_json_model(raw, GeneratedQuizOutput)
 
@@ -349,6 +456,7 @@ class AIService:
         question_text: str,
         correct_answer: str,
         student_answer: str,
+        provider: str | None = None,
     ) -> ShortAnswerGradeOutput:
         if not student_answer.strip():
             return ShortAnswerGradeOutput(is_correct=False, feedback="No answer was provided.")
@@ -365,12 +473,17 @@ class AIService:
             contents=prompt,
             temperature=0.1,
             json_mode=True,
+            provider=provider,
         )
         return self._parse_json_model(raw, ShortAnswerGradeOutput)
 
     # ---------- 5. Learning Progress Insights ----------
 
-    def generate_learning_insights(self, performance_data: dict[str, Any]) -> LearningInsightsOutput:
+    def generate_learning_insights(
+        self,
+        performance_data: dict[str, Any],
+        provider: str | None = None,
+    ) -> LearningInsightsOutput:
         prompt = (
             "Analyze the student's REAL performance metrics below. "
             "Never invent statistics or reference subjects/scores not present in the data.\n\n"
@@ -389,6 +502,7 @@ class AIService:
             contents=prompt,
             temperature=0.3,
             json_mode=True,
+            provider=provider,
         )
         return self._parse_json_model(raw, LearningInsightsOutput)
 

@@ -27,7 +27,8 @@ def summarize_document(
     if not doc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found.")
 
-    result = ai_service.summarize_document(text=doc.extracted_text, title=doc.title)
+    provider = (payload.ai_provider if payload else None) or current_user.ai_provider
+    result = ai_service.summarize_document(text=doc.extracted_text, title=doc.title, provider=provider)
 
     doc.short_summary = result.short_summary
     doc.detailed_summary = result.detailed_summary

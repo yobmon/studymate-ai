@@ -4,9 +4,11 @@ import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import QuizQuestionCard from '../components/QuizQuestionCard';
 import { documentsApi, getErrorMessage, quizzesApi } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
 export default function QuizGeneratorPage() {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const [docs, setDocs] = useState([]);
   const [form, setForm] = useState({
@@ -16,6 +18,7 @@ export default function QuizGeneratorPage() {
     difficulty: 'medium',
     num_questions: 5,
     question_types: ['multiple_choice'],
+    ai_provider: user?.ai_provider || 'gemini',
   });
   const [generating, setGenerating] = useState(false);
   const [activeQuiz, setActiveQuiz] = useState(null);
@@ -187,6 +190,17 @@ export default function QuizGeneratorPage() {
               {generating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {generating ? 'Generating...' : 'Generate Quiz'}
             </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-[12px] font-medium text-[#52525B]">AI model:</label>
+            <select
+              value={form.ai_provider}
+              onChange={(e) => setForm({ ...form, ai_provider: e.target.value })}
+              className="rounded-lg border border-[#E6E6E2] px-2.5 py-1 text-[12.5px] bg-white"
+            >
+              <option value="gemini">Gemini</option>
+              <option value="ollama">Ollama (qwen3)</option>
+            </select>
           </div>
         </form>
 

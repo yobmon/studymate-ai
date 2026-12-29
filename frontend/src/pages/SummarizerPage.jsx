@@ -4,12 +4,15 @@ import { AlignLeft, Loader2, BookOpen, ListChecks, BookMarked } from 'lucide-rea
 import DashboardLayout from '../layouts/DashboardLayout';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { documentsApi, getErrorMessage, summarizerApi } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
 export default function SummarizerPage() {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const [docs, setDocs] = useState([]);
   const [selectedId, setSelectedId] = useState(searchParams.get('doc') || '');
+  const [aiProvider, setAiProvider] = useState(user?.ai_provider || 'gemini');
   const [summary, setSummary] = useState(null);
   const [loadingDocs, setLoadingDocs] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -58,7 +61,7 @@ export default function SummarizerPage() {
     }
     setGenerating(true);
     try {
-      const res = await summarizerApi.summarize(selectedId, 'all');
+      const res = await summarizerApi.summarize(selectedId, 'all', aiProvider);
       setSummary(res);
       toast.success('Document summarized.');
     } catch (err) {
@@ -92,6 +95,17 @@ export default function SummarizerPage() {
                 ))}
               </select>
             )}
+          </div>
+          <div className="w-full sm:w-44">
+            <label className="block text-[12.5px] font-medium text-[#52525B] mb-1.5">AI model</label>
+            <select
+              value={aiProvider}
+              onChange={(e) => setAiProvider(e.target.value)}
+              className="w-full rounded-lg border border-[#E6E6E2] px-3 py-2 text-[13.5px] bg-white focus:outline-none focus:border-[#1D4ED8]"
+            >
+              <option value="gemini">Gemini</option>
+              <option value="ollama">Ollama (qwen3)</option>
+            </select>
           </div>
           <button
             onClick={handleSummarize}

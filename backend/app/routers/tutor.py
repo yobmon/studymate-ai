@@ -77,6 +77,7 @@ def tutor_chat(
         subject=conversation.subject,
         document_title=material.title if material else None,
         document_text=material.extracted_text if material else None,
+        provider=payload.ai_provider or current_user.ai_provider,
     )
 
     user_msg = ChatMessage(

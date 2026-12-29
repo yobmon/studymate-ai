@@ -19,6 +19,7 @@ class User(Base):
     major_or_focus: Mapped[str | None] = mapped_column(String(120), nullable=True)
     study_goal: Mapped[str | None] = mapped_column(String(500), nullable=True)
     daily_target_minutes: Mapped[int] = mapped_column(Integer, default=60, nullable=False)
+    ai_provider: Mapped[str] = mapped_column(String(20), default="gemini", server_default="gemini", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)

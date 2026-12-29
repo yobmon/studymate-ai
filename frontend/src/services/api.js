@@ -65,8 +65,10 @@ export const documentsApi = {
 };
 
 export const summarizerApi = {
-  summarize: (documentId, mode = 'all') =>
-    api.post(`/api/summarizer/${documentId}`, { mode }).then((r) => r.data),
+  summarize: (documentId, mode = 'all', aiProvider = null) =>
+    api
+      .post(`/api/summarizer/${documentId}`, { mode, ...(aiProvider ? { ai_provider: aiProvider } : {}) })
+      .then((r) => r.data),
 };
 
 export const tutorApi = {

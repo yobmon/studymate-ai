@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.8-flash"
     gemini_thinking_budget: int = 0
 
+    default_ai_provider: str = "gemini"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "qwen3"
+
     upload_dir: str = "uploads"
     max_file_size_mb: int = 20
 
