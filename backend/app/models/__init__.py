@@ -8,6 +8,8 @@ from app.models.models import (
     QuizAttempt,
     StudyActivity,
     StudyPlan,
+    PlaygroundProject,
+    PlaygroundFile,
 )
 
 __all__ = [
@@ -20,4 +22,6 @@ __all__ = [
     "QuizAttempt",
     "StudyActivity",
     "StudyPlan",
+    "PlaygroundProject",
+    "PlaygroundFile",
 ]

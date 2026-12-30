@@ -7,6 +7,7 @@ import {
   HelpCircle,
   ClipboardCheck,
   TrendingUp,
+  Code2,
   Settings,
   X,
 } from 'lucide-react';
@@ -14,6 +15,7 @@ import {
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/tutor', label: 'AI Tutor', icon: MessageSquare },
+  { to: '/playground', label: 'Coding Playground', icon: Code2 },
   { to: '/materials', label: 'Study Materials', icon: FileText },
   { to: '/summarizer', label: 'Summarizer', icon: AlignLeft },
   { to: '/quiz-generator', label: 'Quiz Generator', icon: HelpCircle },

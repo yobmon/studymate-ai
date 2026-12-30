@@ -42,6 +42,9 @@ class User(Base):
     study_plans: Mapped[list["StudyPlan"]] = relationship(
         back_populates="owner", cascade="all, delete-orphan"
     )
+    playground_projects: Mapped[list["PlaygroundProject"]] = relationship(
+        back_populates="owner", cascade="all, delete-orphan"
+    )
 
 
 class StudyMaterial(Base):
@@ -187,3 +190,35 @@ class StudyPlan(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
 
     owner: Mapped["User"] = relationship(back_populates="study_plans")
+
+
+class PlaygroundProject(Base):
+    __tablename__ = "playground_projects"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    language: Mapped[str] = mapped_column(String(40), default="web", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+    owner: Mapped["User"] = relationship(back_populates="playground_projects")
+    files: Mapped[list["PlaygroundFile"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan", order_by="PlaygroundFile.path"
+    )
+
+
+class PlaygroundFile(Base):
+    __tablename__ = "playground_files"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("playground_projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    path: Mapped[str] = mapped_column(String(255), nullable=False)
+    language: Mapped[str] = mapped_column(String(30), default="javascript", nullable=False)
+    content: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+    project: Mapped["PlaygroundProject"] = relationship(back_populates="files")
