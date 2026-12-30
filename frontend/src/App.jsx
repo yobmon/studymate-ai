@@ -13,6 +13,7 @@ import QuizGeneratorPage from './pages/QuizGeneratorPage';
 import PracticeExamPage from './pages/PracticeExamPage';
 import ExamResultsPage from './pages/ExamResultsPage';
 import LearningProgressPage from './pages/LearningProgressPage';
+import PlaygroundPage from './pages/PlaygroundPage';
 import SettingsPage from './pages/SettingsPage';
 
 export default function App() {
@@ -86,6 +87,14 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <LearningProgressPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/playground"
+              element={
+                <ProtectedRoute>
+                  <PlaygroundPage />
                 </ProtectedRoute>
               }
             />

@@ -99,4 +99,22 @@ export const progressApi = {
   insights: () => api.get('/api/progress/insights').then((r) => r.data),
 };
 
+export const playgroundApi = {
+  listProjects: () => api.get('/api/playground/projects').then((r) => r.data),
+  createProject: (data) => api.post('/api/playground/projects', data).then((r) => r.data),
+  getProject: (id) => api.get(`/api/playground/projects/${id}`).then((r) => r.data),
+  updateProject: (id, data) => api.put(`/api/playground/projects/${id}`, data).then((r) => r.data),
+  deleteProject: (id) => api.delete(`/api/playground/projects/${id}`),
+  createFile: (projectId, data) =>
+    api.post(`/api/playground/projects/${projectId}/files`, data).then((r) => r.data),
+  updateFile: (projectId, fileId, data) =>
+    api.put(`/api/playground/projects/${projectId}/files/${fileId}`, data).then((r) => r.data),
+  deleteFile: (projectId, fileId) =>
+    api.delete(`/api/playground/projects/${projectId}/files/${fileId}`),
+  chat: (projectId, data) =>
+    api.post(`/api/playground/projects/${projectId}/ai/chat`, data).then((r) => r.data),
+  agent: (projectId, data) =>
+    api.post(`/api/playground/projects/${projectId}/ai/agent`, data).then((r) => r.data),
+};
+
 export default api;

@@ -275,3 +275,66 @@ def test_quiz_exam_and_progress_flow(client, monkeypatch):
     assert insights.status_code == 200
     assert insights.json()["based_on_attempts"] == 1
     assert "Strong start" in insights.json()["plan_summary"]
+
+
+def test_playground_projects_chat_and_agent_modes(client, monkeypatch):
+    token, _ = register_and_login(client, email="coder@example.com")
+
+    # Listing projects auto-creates a starter project with index.html, styles.css, script.js
+    projects = client.get("/api/playground/projects", headers=auth_headers(token))
+    assert projects.status_code == 200
+    project_id = projects.json()[0]["id"]
+
+    detail = client.get(f"/api/playground/projects/{project_id}", headers=auth_headers(token))
+    assert detail.status_code == 200
+    paths = [f["path"] for f in detail.json()["files"]]
+    assert "index.html" in paths
+    assert "script.js" in paths
+
+    # Create a new .json file and reject invalid extension
+    bad_file = client.post(
+        f"/api/playground/projects/{project_id}/files",
+        headers=auth_headers(token),
+        json={"path": "malware.exe", "content": "x"},
+    )
+    assert bad_file.status_code == 400
+
+    good_file = client.post(
+        f"/api/playground/projects/{project_id}/files",
+        headers=auth_headers(token),
+        json={"path": "data.json", "content": '{"ok": true}'},
+    )
+    assert good_file.status_code == 201
+
+    # Mock AI service for Chat Mode and Agent Mode
+    monkeypatch.setattr(
+        ai_service,
+        "_generate",
+        lambda **kwargs: (
+            '{"reply": "Use addEventListener to handle clicks.", "suggested_file": "script.js", "suggested_code": "console.log(1);"}'
+            if "CHAT MODE" in kwargs["system_instruction"]
+            else '{"explanation": "Created calculator.js and updated index.html.", "actions": [{"tool": "create_file", "path": "calculator.js", "content": "export const add = (a, b) => a + b;"}]}'
+        ),
+    )
+
+    # Chat Mode must NOT modify files
+    chat_res = client.post(
+        f"/api/playground/projects/{project_id}/ai/chat",
+        headers=auth_headers(token),
+        json={"message": "How do clicks work?", "active_file_path": "script.js"},
+    )
+    assert chat_res.status_code == 200
+    assert "addEventListener" in chat_res.json()["reply"]
+    assert chat_res.json()["suggested_file"] == "script.js"
+
+    # Agent Mode creates calculator.js and returns run_preview=True
+    agent_res = client.post(
+        f"/api/playground/projects/{project_id}/ai/agent",
+        headers=auth_headers(token),
+        json={"instruction": "Create calculator.js"},
+    )
+    assert agent_res.status_code == 200, agent_res.text
+    adata = agent_res.json()
+    assert "calculator.js" in adata["changed_files"]
+    assert adata["run_preview"] is True
+    assert any(f["path"] == "calculator.js" for f in adata["files"])

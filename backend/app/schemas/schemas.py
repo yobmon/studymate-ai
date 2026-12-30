@@ -277,3 +277,98 @@ class ProgressInsightsResponse(BaseModel):
     plan_summary: str
     generated_at: datetime
     based_on_attempts: int
+
+
+# ---------- Coding Playground ----------
+
+class PlaygroundFileOut(BaseModel):
+    id: int
+    project_id: int
+    path: str
+    language: str
+    content: str
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class PlaygroundProjectSummary(BaseModel):
+    id: int
+    name: str
+    description: str | None = None
+    language: str
+    file_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+
+class PlaygroundProjectDetail(BaseModel):
+    id: int
+    name: str
+    description: str | None = None
+    language: str
+    created_at: datetime
+    updated_at: datetime
+    files: list[PlaygroundFileOut] = []
+
+
+class PlaygroundProjectCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
+    language: str = Field(default="web", max_length=40)
+
+
+class PlaygroundProjectUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
+
+
+class PlaygroundFileCreate(BaseModel):
+    path: str = Field(min_length=1, max_length=255)
+    content: str = ""
+
+
+class PlaygroundFileUpdate(BaseModel):
+    path: str | None = Field(default=None, min_length=1, max_length=255)
+    content: str | None = None
+
+
+class PlaygroundChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class PlaygroundChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    active_file_path: str | None = None
+    console_errors: list[str] = Field(default_factory=list)
+    history: list[PlaygroundChatMessage] = Field(default_factory=list)
+    ai_provider: AIProvider | None = None
+
+
+class PlaygroundChatResponse(BaseModel):
+    reply: str
+    suggested_file: str | None = None
+    suggested_code: str | None = None
+
+
+class PlaygroundAgentRequest(BaseModel):
+    instruction: str = Field(min_length=1, max_length=4000)
+    active_file_path: str | None = None
+    console_errors: list[str] = Field(default_factory=list)
+    ai_provider: AIProvider | None = None
+
+
+class AgentToolStep(BaseModel):
+    tool: str
+    target: str | None = None
+    status: str
+
+
+class PlaygroundAgentResponse(BaseModel):
+    explanation: str
+    activity_logs: list[str]
+    tool_steps: list[AgentToolStep]
+    changed_files: list[str]
+    files: list[PlaygroundFileOut]
+    run_preview: bool = True

@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 import re
+import time
 from typing import Any
 from fastapi import HTTPException, status
 from google import genai
@@ -184,29 +185,35 @@ class AIService:
             )
 
         try:
-            try:
-                response = client.models.generate_content(
-                    model=settings.gemini_model,
-                    contents=contents,
-                    config=types.GenerateContentConfig(**config_kwargs),
-                )
-            except genai_errors.APIError as exc:
-                err_lower = str(exc).lower()
-                if "thinking_config" in config_kwargs and ("thinking" in err_lower or "budget" in err_lower):
-                    config_kwargs.pop("thinking_config", None)
+            for attempt in range(2):
+                try:
                     response = client.models.generate_content(
                         model=settings.gemini_model,
                         contents=contents,
                         config=types.GenerateContentConfig(**config_kwargs),
                     )
-                elif "response_schema" in config_kwargs and "schema" in err_lower:
-                    config_kwargs.pop("response_schema", None)
-                    response = client.models.generate_content(
-                        model=settings.gemini_model,
-                        contents=contents,
-                        config=types.GenerateContentConfig(**config_kwargs),
-                    )
-                else:
+                    break
+                except genai_errors.APIError as exc:
+                    err_lower = str(exc).lower()
+                    if "thinking_config" in config_kwargs and ("thinking" in err_lower or "budget" in err_lower):
+                        config_kwargs.pop("thinking_config", None)
+                        response = client.models.generate_content(
+                            model=settings.gemini_model,
+                            contents=contents,
+                            config=types.GenerateContentConfig(**config_kwargs),
+                        )
+                        break
+                    if "response_schema" in config_kwargs and "schema" in err_lower:
+                        config_kwargs.pop("response_schema", None)
+                        response = client.models.generate_content(
+                            model=settings.gemini_model,
+                            contents=contents,
+                            config=types.GenerateContentConfig(**config_kwargs),
+                        )
+                        break
+                    if getattr(exc, "code", None) in (500, 503) and attempt == 0:
+                        time.sleep(1.5)
+                        continue
                     raise
 
             text = (response.text or "").strip()
@@ -234,6 +241,11 @@ class AIService:
                 raise HTTPException(
                     status_code=status.HTTP_502_BAD_GATEWAY,
                     detail=f"Gemini model '{settings.gemini_model}' was not found. Check GEMINI_MODEL in backend/.env.",
+                ) from exc
+            if code == 503:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Gemini is temporarily overloaded (503). Retry in a moment or switch the model selector to Ollama (qwen3).",
                 ) from exc
             detail = (
                 f"Gemini AI error ({code}): {message}"
@@ -303,11 +315,26 @@ class AIService:
         try:
             data = json.loads(cleaned)
             return model_cls.model_validate(data)
-        except (json.JSONDecodeError, ValidationError) as exc:
+        except (json.JSONDecodeError, ValidationError) as first_exc:
+            # Try extracting the outermost JSON object in case prose wrapped it
+            start_idx = cleaned.find("{")
+            end_idx = cleaned.rfind("}")
+            if start_idx != -1 and end_idx > start_idx:
+                try:
+                    data = json.loads(cleaned[start_idx : end_idx + 1])
+                    return model_cls.model_validate(data)
+                except (json.JSONDecodeError, ValidationError):
+                    pass
+            logger.error("AI JSON parse/validation error (%s): %s | raw=%s", model_cls.__name__, first_exc, cleaned[:600])
+            detail = (
+                f"AI JSON format error: {first_exc}"
+                if settings.debug
+                else "AI returned a response in an unexpected format. Please try again."
+            )
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="AI returned a response in an unexpected format. Please try again.",
-            ) from exc
+                detail=detail,
+            ) from first_exc
 
     # ---------- 1. AI Chat Tutor ----------
 

@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.database import Base, engine
 import app.models  # noqa: F401
-from app.routers import auth, dashboard, documents, exams, profile, progress, quizzes, summarizer, tutor
+from app.routers import auth, dashboard, documents, exams, playground, profile, progress, quizzes, summarizer, tutor
 
 
 @asynccontextmanager
@@ -37,6 +37,7 @@ app.include_router(tutor.router)
 app.include_router(quizzes.router)
 app.include_router(exams.router)
 app.include_router(progress.router)
+app.include_router(playground.router)
 
 
 @app.get("/api/health", tags=["Health"])
