@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: studymate-ai/backend
+        working-directory: backend
 
     services:
       postgres:
@@ -39,7 +39,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: "pip"
-          cache-dependency-path: studymate-ai/backend/requirements.txt
+          cache-dependency-path: backend/requirements.txt
 
       - name: Install backend dependencies
         run: |
@@ -66,7 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: studymate-ai/frontend
+        working-directory: frontend
 
     steps:
       - name: Checkout repository
@@ -77,7 +77,7 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
-          cache-dependency-path: studymate-ai/frontend/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Install frontend dependencies
         run: npm ci
