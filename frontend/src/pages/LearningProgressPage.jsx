@@ -1,11 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Award, TrendingUp, Target, Loader2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Award, TrendingUp, Target, Sparkles, ArrowUpRight, ClipboardCheck } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import StatCard from '../components/StatCard';
 import { SubjectPerformanceChart } from '../components/ProgressCharts';
 import { CardSkeleton, LoadingSkeleton } from '../components/LoadingSkeleton';
+import Button from '../components/ui/Button';
+import Badge from '../components/ui/Badge';
+import EmptyState from '../components/ui/EmptyState';
 import { getErrorMessage, progressApi } from '../services/api';
 import { useToast } from '../context/ToastContext';
+
+function scoreTone(score) {
+  if (score >= 80) return 'success';
+  if (score >= 50) return 'warning';
+  return 'danger';
+}
 
 export default function LearningProgressPage() {
   const [overview, setOverview] = useState(null);
@@ -39,7 +49,7 @@ export default function LearningProgressPage() {
   };
 
   return (
-    <DashboardLayout title="My Learning Progress">
+    <DashboardLayout title="My Learning Progress" subtitle="Scores, trends & study plan">
       <div className="space-y-6">
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -50,62 +60,123 @@ export default function LearningProgressPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard title="Quizzes Completed" value={overview?.total_quizzes_completed ?? 0} icon={Award} />
-            <StatCard title="Average Score" value={`${overview?.average_score ?? 0}%`} icon={TrendingUp} />
-            <StatCard title="Highest Score" value={`${overview?.highest_score ?? 0}%`} icon={Target} />
-            <StatCard title="Lowest Score" value={`${overview?.lowest_score ?? 0}%`} icon={Target} />
+            <StatCard
+              title="Quizzes Completed"
+              value={overview?.total_quizzes_completed ?? 0}
+              subtitle="Total assessments"
+              icon={Award}
+            />
+            <StatCard
+              title="Average Score"
+              value={`${overview?.average_score ?? 0}%`}
+              subtitle="Overall performance"
+              icon={TrendingUp}
+              accent
+            />
+            <StatCard
+              title="Highest Score"
+              value={`${overview?.highest_score ?? 0}%`}
+              subtitle="Personal best"
+              icon={ArrowUpRight}
+            />
+            <StatCard
+              title="Lowest Score"
+              value={`${overview?.lowest_score ?? 0}%`}
+              subtitle="Area to reinforce"
+              icon={Target}
+            />
           </div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="bg-white rounded-xl border border-[#E6E6E2] p-5">
-            <h3 className="text-[14.5px] font-semibold text-[#18181B] mb-4">Performance by subject</h3>
-            {loading ? <LoadingSkeleton rows={5} /> : <SubjectPerformanceChart data={overview?.performance_by_subject || []} />}
+          <div className="sm-card p-5 sm:p-6">
+            <div className="mb-4">
+              <h3 className="text-[15px] font-semibold text-ink-strong">Performance by subject</h3>
+              <p className="text-[12.5px] text-ink-muted mt-0.5">
+                Average score across recorded attempts
+              </p>
+            </div>
+            {loading ? (
+              <LoadingSkeleton rows={6} />
+            ) : (
+              <SubjectPerformanceChart
+                data={overview?.performance_by_subject || []}
+                action={
+                  <Link
+                    to="/quiz-generator"
+                    className="inline-flex items-center h-8 px-3 rounded-lg bg-accent-soft text-accent border border-accent-border/70 text-[12px] font-medium hover:bg-indigo-100/80 transition-colors"
+                  >
+                    Take a quiz
+                  </Link>
+                }
+              />
+            )}
           </div>
 
-          <div className="bg-white rounded-xl border border-[#E6E6E2] p-5">
-            <div className="flex items-center justify-between gap-2 mb-4">
+          <div className="sm-card p-5 sm:p-6 flex flex-col">
+            <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
               <div>
-                <h3 className="text-[14.5px] font-semibold text-[#18181B]">AI study plan & insights</h3>
-                <p className="text-[12px] text-[#71717A]">Recommendations from your recorded scores</p>
+                <h3 className="text-[15px] font-semibold text-ink-strong">
+                  AI study plan &amp; insights
+                </h3>
+                <p className="text-[12.5px] text-ink-muted mt-0.5">
+                  Recommendations from your recorded scores
+                </p>
               </div>
-              <button
-                onClick={handleGenerateInsights}
-                disabled={loadingInsights}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1D4ED8] text-white text-[12.5px] font-medium hover:bg-[#1E40AF] disabled:opacity-45 transition-colors"
-              >
-                {loadingInsights && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <Button size="sm" loading={loadingInsights} onClick={handleGenerateInsights}>
+                <Sparkles className="h-3.5 w-3.5" />
                 {loadingInsights ? 'Analyzing...' : 'Analyze Progress'}
-              </button>
+              </Button>
             </div>
 
             {!insights ? (
-              <p className="text-[13px] text-[#71717A] py-10 text-center">
-                Click "Analyze Progress" to detect weak/strong topics and generate a study plan.
-              </p>
+              <EmptyState
+                compact
+                icon={Sparkles}
+                title="Generate personalized insights"
+                description='Click "Analyze Progress" to detect strong and weak topics and build a focused revision plan.'
+                className="flex-1"
+              />
             ) : (
               <div className="space-y-3.5 text-[13px]">
-                <p className="text-[#3F3F46] bg-[#F7F7F5] p-3.5 rounded-lg border border-[#E6E6E2] leading-relaxed">
+                <p className="text-ink bg-canvas p-4 rounded-xl border border-line leading-relaxed">
                   {insights.plan_summary}
                 </p>
-                {insights.strong_topics?.length > 0 && (
-                  <div>
-                    <p className="text-[11px] font-semibold text-[#15803D] uppercase tracking-wider">Strong topics</p>
-                    <p className="text-[12.5px] text-[#52525B] mt-1">{insights.strong_topics.join(' · ')}</p>
-                  </div>
-                )}
-                {insights.weak_topics?.length > 0 && (
-                  <div>
-                    <p className="text-[11px] font-semibold text-[#B91C1C] uppercase tracking-wider">Topics to revise</p>
-                    <p className="text-[12.5px] text-[#52525B] mt-1">{insights.weak_topics.join(' · ')}</p>
-                  </div>
-                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {insights.strong_topics?.length > 0 && (
+                    <div className="p-3.5 rounded-xl bg-success-soft/60 border border-success-border">
+                      <p className="text-[11px] font-semibold text-success uppercase tracking-wider">
+                        Strong topics
+                      </p>
+                      <p className="text-[12.5px] text-ink mt-1.5 leading-relaxed">
+                        {insights.strong_topics.join(' · ')}
+                      </p>
+                    </div>
+                  )}
+                  {insights.weak_topics?.length > 0 && (
+                    <div className="p-3.5 rounded-xl bg-danger-soft/60 border border-danger-border">
+                      <p className="text-[11px] font-semibold text-danger uppercase tracking-wider">
+                        Topics to revise
+                      </p>
+                      <p className="text-[12.5px] text-ink mt-1.5 leading-relaxed">
+                        {insights.weak_topics.join(' · ')}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
                 {insights.next_steps?.length > 0 && (
-                  <div>
-                    <p className="text-[11px] font-semibold text-[#1D4ED8] uppercase tracking-wider">Next steps</p>
-                    <ul className="mt-1 space-y-1">
+                  <div className="p-3.5 rounded-xl bg-accent-soft/60 border border-accent-border/70">
+                    <p className="text-[11px] font-semibold text-accent uppercase tracking-wider">
+                      Next steps
+                    </p>
+                    <ul className="mt-1.5 space-y-1.5">
                       {insights.next_steps.map((step, i) => (
-                        <li key={i} className="text-[12.5px] text-[#52525B]">• {step}</li>
+                        <li key={i} className="text-[12.5px] text-ink flex items-start gap-2">
+                          <span className="h-1.5 w-1.5 rounded-full bg-accent mt-1.5 shrink-0" />
+                          <span>{step}</span>
+                        </li>
                       ))}
                     </ul>
                   </div>
@@ -115,41 +186,95 @@ export default function LearningProgressPage() {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E6E6E2] p-5">
-          <h3 className="text-[14.5px] font-semibold text-[#18181B] mb-4">Recent quiz & exam attempts</h3>
+        {/* Attempts History */}
+        <section className="sm-card p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h3 className="text-[15px] font-semibold text-ink-strong">
+              Recent quiz &amp; exam attempts
+            </h3>
+            <span className="text-[12px] text-ink-muted tabular-nums">
+              {history.length} {history.length === 1 ? 'attempt' : 'attempts'}
+            </span>
+          </div>
+
           {loading ? (
             <LoadingSkeleton rows={4} />
           ) : history.length === 0 ? (
-            <p className="text-[13px] text-[#71717A]">No attempts recorded yet.</p>
+            <EmptyState
+              compact
+              icon={ClipboardCheck}
+              title="No attempts recorded yet"
+              description="Complete a quiz or practice exam to build your study history."
+            />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[13px]">
-                <thead>
-                  <tr className="border-b border-[#E6E6E2] text-[11.5px] text-[#71717A] uppercase tracking-wider">
-                    <th className="py-2.5 pr-4 font-medium">Title</th>
-                    <th className="py-2.5 pr-4 font-medium">Subject</th>
-                    <th className="py-2.5 pr-4 font-medium">Difficulty</th>
-                    <th className="py-2.5 pr-4 font-medium">Score</th>
-                    <th className="py-2.5 font-medium">Correct</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E6E6E2]">
-                  {history.map((item) => (
-                    <tr key={item.attempt_id}>
-                      <td className="py-3 pr-4 font-medium text-[#18181B]">{item.quiz_title}</td>
-                      <td className="py-3 pr-4 text-[#52525B]">{item.subject}</td>
-                      <td className="py-3 pr-4 capitalize text-[#52525B]">{item.difficulty}</td>
-                      <td className="py-3 pr-4 font-semibold text-[#1D4ED8] tabular-nums">{item.score}%</td>
-                      <td className="py-3 text-[#52525B] tabular-nums">
-                        {item.correct_count}/{item.total_questions}
-                      </td>
+            <>
+              {/* Desktop / Tablet Table */}
+              <div className="hidden sm:block overflow-x-auto">
+                <table className="w-full text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-line text-[11px] text-ink-muted uppercase tracking-wider">
+                      <th className="py-2.5 pr-4 font-semibold">Title</th>
+                      <th className="py-2.5 pr-4 font-semibold">Subject</th>
+                      <th className="py-2.5 pr-4 font-semibold">Difficulty</th>
+                      <th className="py-2.5 pr-4 font-semibold">Score</th>
+                      <th className="py-2.5 font-semibold text-right">Correct</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {history.map((item) => (
+                      <tr key={item.attempt_id} className="hover:bg-surface-subtle transition-colors">
+                        <td className="py-3.5 pr-4 font-medium text-ink-strong">
+                          {item.quiz_title}
+                        </td>
+                        <td className="py-3.5 pr-4 text-ink-secondary">{item.subject}</td>
+                        <td className="py-3.5 pr-4">
+                          <Badge tone="neutral" className="capitalize">
+                            {item.difficulty}
+                          </Badge>
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <Badge tone={scoreTone(item.score)} className="tabular-nums font-semibold">
+                            {item.score}%
+                          </Badge>
+                        </td>
+                        <td className="py-3.5 text-ink-secondary tabular-nums text-right">
+                          {item.correct_count}/{item.total_questions}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Stacked Cards */}
+              <div className="sm:hidden space-y-2.5">
+                {history.map((item) => (
+                  <div
+                    key={item.attempt_id}
+                    className="p-3.5 rounded-xl border border-line bg-surface-subtle space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-medium text-[13.5px] text-ink-strong leading-snug">
+                        {item.quiz_title}
+                      </p>
+                      <Badge tone={scoreTone(item.score)} className="tabular-nums font-semibold shrink-0">
+                        {item.score}%
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between text-[12px] text-ink-muted">
+                      <span className="capitalize">
+                        {item.subject} · {item.difficulty}
+                      </span>
+                      <span className="tabular-nums">
+                        {item.correct_count}/{item.total_questions} correct
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
-        </div>
+        </section>
       </div>
     </DashboardLayout>
   );

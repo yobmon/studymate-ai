@@ -28,9 +28,16 @@ export default function PlaygroundPage() {
   // AI Assistant state
   const [aiMode, setAiMode] = useState('chat'); // 'chat' | 'agent'
   const [aiProvider, setAiProvider] = useState(user?.ai_provider || 'gemini');
+  const [providerTouched, setProviderTouched] = useState(false);
   const [aiMessages, setAiMessages] = useState([]);
   const [aiSending, setAiSending] = useState(false);
   const [agentLogs, setAgentLogs] = useState([]);
+
+  useEffect(() => {
+    if (!providerTouched && user?.ai_provider) {
+      setAiProvider(user.ai_provider);
+    }
+  }, [user?.ai_provider, providerTouched]);
 
   const editorRef = useRef(null);
   const saveTimerRef = useRef(null);
@@ -303,8 +310,8 @@ export default function PlaygroundPage() {
   };
 
   return (
-    <DashboardLayout title="Coding Playground">
-      <div className="rounded-xl border border-[#E6E6E2] bg-white overflow-hidden flex flex-col h-[calc(100vh-8.2rem)]">
+    <DashboardLayout title="Coding Playground" subtitle="Interactive web & Python IDE" fullWidth noPadding>
+      <div className="rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(24,24,27,0.04)] overflow-hidden flex flex-col h-[calc(100vh-5.2rem)] sm:h-[calc(100vh-5.7rem)] lg:h-[calc(100vh-6rem)]">
         <EditorToolbar
           projects={projects}
           activeProjectId={activeProject?.id}
@@ -327,11 +334,14 @@ export default function PlaygroundPage() {
 
         <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
           {/* File Explorer */}
-          <div className={`${mobileTab === 'editor' ? 'hidden lg:block' : 'hidden'} lg:col-span-2 min-h-0`}>
+          <div className={`${mobileTab === 'files' ? 'block' : 'hidden lg:block'} lg:col-span-2 min-h-0`}>
             <FileExplorer
               files={files}
               activeFileId={activeFileId}
-              onSelect={setActiveFileId}
+              onSelect={(id) => {
+                setActiveFileId(id);
+                setMobileTab('editor');
+              }}
               onCreateFile={handleCreateFile}
               onRenameFile={handleRenameFile}
               onDeleteFile={handleDeleteFile}
@@ -339,7 +349,7 @@ export default function PlaygroundPage() {
           </div>
 
           {/* Code Editor + Console */}
-          <div className={`${mobileTab === 'editor' ? 'flex' : 'hidden lg:flex'} lg:col-span-4 flex-col min-h-0 border-r border-[#E6E6E2]`}>
+          <div className={`${mobileTab === 'editor' ? 'flex' : 'hidden lg:flex'} lg:col-span-4 flex-col min-h-0 border-r border-line`}>
             <div className="flex-1 min-h-0">
               <CodeEditor
                 file={activeFile}
@@ -383,7 +393,10 @@ export default function PlaygroundPage() {
               mode={aiMode}
               onModeChange={setAiMode}
               aiProvider={aiProvider}
-              onProviderChange={setAiProvider}
+              onProviderChange={(val) => {
+                setProviderTouched(true);
+                setAiProvider(val);
+              }}
               messages={aiMessages}
               sending={aiSending}
               agentLogs={agentLogs}

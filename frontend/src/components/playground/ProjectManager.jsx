@@ -41,7 +41,7 @@ export default function ProjectManager({
             autoFocus
             value={renameVal}
             onChange={(e) => setRenameVal(e.target.value)}
-            className="rounded-md border border-[#1D4ED8] px-2.5 py-1 text-[12.5px] bg-white"
+            className="rounded-md border border-accent px-2.5 py-1 text-[12.5px] bg-surface focus:outline-none"
           />
           <button type="submit" className="p-1 text-[#15803D]" title="Save name">
             <Check className="h-3.5 w-3.5" />
@@ -54,7 +54,8 @@ export default function ProjectManager({
         <select
           value={activeProjectId || ''}
           onChange={(e) => onSelectProject(Number(e.target.value))}
-          className="rounded-lg border border-[#E6E6E2] bg-white px-2.5 py-1.5 text-[12.5px] font-medium text-[#18181B]"
+          className="sm-select-compact max-w-[180px]"
+          aria-label="Select project"
         >
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
@@ -72,12 +73,12 @@ export default function ProjectManager({
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Project name"
-            className="rounded-md border border-[#1D4ED8] px-2.5 py-1 text-[12.5px] bg-white w-32"
+            className="rounded-md border border-accent px-2.5 py-1 text-[12.5px] bg-surface w-32 focus:outline-none"
           />
           <select
             value={newLang}
             onChange={(e) => setNewLang(e.target.value)}
-            className="rounded-md border border-[#E6E6E2] px-2 py-1 text-[12px] bg-white"
+            className="rounded-md border border-line px-2 py-1 text-[12px] bg-surface"
           >
             <option value="web">Web</option>
             <option value="python">Python</option>
@@ -93,7 +94,7 @@ export default function ProjectManager({
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E6E6E2] bg-[#F7F7F5] text-[12px] font-medium text-[#18181B] hover:bg-[#EFEFEB]"
+          className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg border border-line bg-canvas text-[12px] font-medium text-ink-strong hover:bg-well transition-colors cursor-pointer"
           title="New project"
         >
           <FolderPlus className="h-3.5 w-3.5" />
@@ -109,7 +110,7 @@ export default function ProjectManager({
               setRenaming(true);
               setRenameVal(activeProject.name);
             }}
-            className="p-1.5 rounded-lg text-[#71717A] hover:text-[#18181B] hover:bg-[#F7F7F5]"
+            className="p-1.5 rounded-lg text-ink-muted hover:text-ink-strong hover:bg-canvas cursor-pointer"
             title="Rename project"
           >
             <Pencil className="h-3.5 w-3.5" />

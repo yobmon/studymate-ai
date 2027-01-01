@@ -1,3 +1,5 @@
+import Badge from './ui/Badge';
+
 export default function QuizQuestionCard({ question, index, value, onChange }) {
   const typeLabel =
     question.question_type === 'multiple_choice'
@@ -7,17 +9,20 @@ export default function QuizQuestionCard({ question, index, value, onChange }) {
       : 'Short Answer';
 
   return (
-    <div className="bg-white rounded-xl border border-[#E6E6E2] p-5 space-y-4">
+    <div className="sm-card p-5 sm:p-6 space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] font-semibold text-[#1D4ED8] tabular-nums">
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-accent tabular-nums">
+          <span className="h-5 min-w-5 px-1.5 rounded-md bg-accent-soft border border-accent-border/70 inline-flex items-center justify-center text-[11px]">
+            {index + 1}
+          </span>
           Question {index + 1}
         </span>
-        <span className="text-[11.5px] font-medium px-2 py-0.5 rounded-md bg-[#F1F1EE] text-[#52525B]">
-          {typeLabel}
-        </span>
+        <Badge tone="neutral">{typeLabel}</Badge>
       </div>
 
-      <p className="text-[15px] font-medium text-[#18181B] leading-relaxed">{question.question_text}</p>
+      <p className="text-[15px] font-medium text-ink-strong leading-relaxed">
+        {question.question_text}
+      </p>
 
       {question.question_type === 'short_answer' ? (
         <textarea
@@ -25,19 +30,20 @@ export default function QuizQuestionCard({ question, index, value, onChange }) {
           value={value || ''}
           onChange={(e) => onChange(e.target.value)}
           placeholder="Write your answer..."
-          className="w-full rounded-lg border border-[#E6E6E2] px-3 py-2 text-[13.5px] text-[#18181B] placeholder:text-[#A1A1AA] focus:outline-none focus:border-[#1D4ED8]"
+          className="sm-textarea"
         />
       ) : (
         <div className="space-y-2">
-          {(question.options || []).map((option) => {
+          {(question.options || []).map((option, optIdx) => {
             const selected = value === option;
+            const letter = String.fromCharCode(65 + optIdx);
             return (
               <label
                 key={option}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg border cursor-pointer transition-colors ${
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all duration-150 ${
                   selected
-                    ? 'border-[#1D4ED8] bg-[#EFF6FF] text-[#18181B]'
-                    : 'border-[#E6E6E2] hover:border-[#D4D4CE] hover:bg-[#F7F7F5] text-[#3F3F46]'
+                    ? 'border-accent bg-accent-soft text-ink-strong shadow-[0_0_0_1px_rgba(37,78,219,0.2)]'
+                    : 'border-line hover:border-line-strong hover:bg-canvas text-ink'
                 }`}
               >
                 <input
@@ -46,9 +52,18 @@ export default function QuizQuestionCard({ question, index, value, onChange }) {
                   value={option}
                   checked={selected}
                   onChange={() => onChange(option)}
-                  className="h-4 w-4 accent-[#1D4ED8]"
+                  className="sr-only"
                 />
-                <span className="text-[13.5px]">{option}</span>
+                <span
+                  className={`h-6 w-6 rounded-md text-[11px] font-semibold flex items-center justify-center shrink-0 border transition-colors ${
+                    selected
+                      ? 'bg-accent text-white border-accent'
+                      : 'bg-surface text-ink-muted border-line'
+                  }`}
+                >
+                  {question.question_type === 'multiple_choice' ? letter : selected ? '✓' : ''}
+                </span>
+                <span className="text-[13.5px] leading-snug">{option}</span>
               </label>
             );
           })}

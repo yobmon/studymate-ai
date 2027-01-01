@@ -97,7 +97,7 @@ export default function LivePreview({ files, runKey, onConsoleMessage, onRefresh
         Preview cleared. Click Run or Refresh to render.
       </div>
     ) : (
-      <div className={`mx-auto ${frameWidth} max-w-full ${heightClass} bg-white border-x border-[#E6E6E2] transition-all`}>
+      <div className={`mx-auto ${frameWidth} max-w-full ${heightClass} bg-surface border-x border-line transition-all`}>
         <iframe
           key={`${runKey}-${cleared}`}
           title="Live Preview"
@@ -109,9 +109,9 @@ export default function LivePreview({ files, runKey, onConsoleMessage, onRefresh
     );
 
   return (
-    <div className="h-full flex flex-col bg-[#F7F7F5]">
-      <div className="px-3 py-2 bg-white border-b border-[#E6E6E2] flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+    <div className="h-full flex flex-col bg-canvas">
+      <div className="px-3 py-2 bg-surface border-b border-line flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
           Preview
         </span>
 
@@ -126,14 +126,14 @@ export default function LivePreview({ files, runKey, onConsoleMessage, onRefresh
               type="button"
               onClick={() => setViewport(id)}
               title={label}
-              className={`p-1 rounded ${
-                viewport === id ? 'bg-[#EFF6FF] text-[#1D4ED8]' : 'text-[#71717A] hover:text-[#18181B]'
+              className={`p-1 rounded-md cursor-pointer transition-colors ${
+                viewport === id ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:text-ink-strong'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
             </button>
           ))}
-          <div className="h-3.5 w-px bg-[#E6E6E2] mx-1" />
+          <div className="h-3.5 w-px bg-line mx-1" />
           <button
             type="button"
             onClick={() => {
@@ -170,7 +170,7 @@ export default function LivePreview({ files, runKey, onConsoleMessage, onRefresh
       <div className="flex-1 overflow-auto p-2">{renderIframe('h-full')}</div>
 
       <Modal open={expanded} onClose={() => setExpanded(false)} title="Live Preview" maxWidth="max-w-5xl">
-        <div className="h-[70vh] bg-[#F7F7F5] rounded-lg overflow-hidden border border-[#E6E6E2]">
+        <div className="h-[70vh] bg-canvas rounded-lg overflow-hidden border border-line">
           {renderIframe('h-full')}
         </div>
       </Modal>

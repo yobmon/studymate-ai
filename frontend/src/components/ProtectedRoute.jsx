@@ -7,10 +7,10 @@ export default function ProtectedRoute({ children }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 rounded-full border-4 border-blue-600 border-t-transparent animate-spin" />
-          <p className="text-sm font-medium text-slate-600">Loading StudyMate AI...</p>
+      <div className="min-h-screen flex items-center justify-center bg-canvas px-4">
+        <div className="flex flex-col items-center gap-3.5">
+          <div className="h-9 w-9 rounded-full border-[3px] border-line border-t-accent animate-spin" />
+          <p className="text-[13px] font-medium text-ink-muted">Loading StudyMate workspace...</p>
         </div>
       </div>
     );

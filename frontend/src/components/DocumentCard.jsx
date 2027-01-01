@@ -1,53 +1,61 @@
 import { FileText, Trash2, AlignLeft, Eye } from 'lucide-react';
+import Badge from './ui/Badge';
 
 export default function DocumentCard({ doc, onView, onSummarize, onDelete }) {
   const sizeKb = Math.max(1, Math.round(doc.file_size_bytes / 1024));
 
   return (
-    <div className="bg-white rounded-xl border border-[#E6E6E2] p-4 flex flex-col justify-between gap-4 hover:border-[#D4D4CE] transition-colors">
+    <div className="sm-card-interactive p-4 sm:p-5 flex flex-col justify-between gap-4">
       <div>
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#52525B] bg-[#F1F1EE] px-2 py-0.5 rounded-md">
-            <FileText className="h-3 w-3 text-[#71717A]" />
-            {doc.subject}
-          </span>
-          {doc.has_summary && (
-            <span className="text-[11px] font-medium text-[#15803D] bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-md">
-              Summarized
-            </span>
-          )}
+          <Badge tone="neutral">
+            <FileText className="h-3 w-3 text-ink-muted" />
+            <span className="truncate max-w-[140px]">{doc.subject}</span>
+          </Badge>
+          {doc.has_summary && <Badge tone="success">Summarized</Badge>}
         </div>
-        <h3 className="mt-3 text-[14.5px] font-semibold text-[#18181B] leading-snug line-clamp-2">
+
+        <h3 className="mt-3.5 text-[14.5px] font-semibold text-ink-strong leading-snug line-clamp-2">
           {doc.title}
         </h3>
-        <p className="mt-1 text-[12px] text-[#71717A] truncate">{doc.original_filename}</p>
-        <p className="mt-2 text-[11.5px] text-[#71717A] tabular-nums">
-          {doc.page_count} {doc.page_count === 1 ? 'page' : 'pages'} · {sizeKb} KB
+        <p className="mt-1 text-[12px] text-ink-muted truncate" title={doc.original_filename}>
+          {doc.original_filename}
         </p>
+
+        <div className="mt-3 flex items-center gap-2 text-[11.5px] text-ink-muted tabular-nums">
+          <span>
+            {doc.page_count} {doc.page_count === 1 ? 'page' : 'pages'}
+          </span>
+          <span className="text-line-strong">•</span>
+          <span>{sizeKb} KB</span>
+        </div>
       </div>
 
-      <div className="flex items-center gap-2 pt-3 border-t border-[#E6E6E2]">
+      <div className="flex items-center gap-2 pt-3 border-t border-line">
         <button
+          type="button"
           onClick={() => onView(doc)}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12.5px] font-medium bg-[#F7F7F5] text-[#3F3F46] hover:bg-[#EFEFEB] transition-colors"
+          className="flex-1 h-8 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-lg text-[12.5px] font-medium bg-canvas border border-line text-ink hover:bg-well hover:text-ink-strong transition-colors cursor-pointer"
         >
           <Eye className="h-3.5 w-3.5" />
           View
         </button>
         <button
+          type="button"
           onClick={() => onSummarize(doc)}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12.5px] font-medium bg-[#EFF6FF] text-[#1D4ED8] hover:bg-blue-100/80 transition-colors"
+          className="flex-1 h-8 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-lg text-[12.5px] font-medium bg-accent-soft border border-accent-border/70 text-accent hover:bg-indigo-100/80 transition-colors cursor-pointer"
         >
           <AlignLeft className="h-3.5 w-3.5" />
           Summarize
         </button>
         <button
+          type="button"
           onClick={() => onDelete(doc)}
-          className="p-1.5 rounded-lg text-[#71717A] hover:text-[#B91C1C] hover:bg-red-50 transition-colors"
+          className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-danger hover:bg-danger-soft border border-transparent hover:border-danger-border transition-colors cursor-pointer shrink-0"
           title="Delete document"
           aria-label={`Delete ${doc.title}`}
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 className="h-3.5 w-3.5" />
         </button>
       </div>
     </div>

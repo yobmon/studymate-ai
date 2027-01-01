@@ -116,14 +116,14 @@ export default function PythonPreview({ files, activeFile, runKey, onConsoleMess
   }, [runKey, executePython]);
 
   return (
-    <div className="h-full flex flex-col bg-[#F7F7F5]">
-      <div className="px-3 py-2 bg-white border-b border-[#E6E6E2] flex items-center justify-between gap-2">
+    <div className="h-full flex flex-col bg-canvas">
+      <div className="px-3 py-2 bg-surface border-b border-line flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
             Python Output
           </span>
           {durationMs !== null && !running && (
-            <span className="text-[11px] text-[#71717A] tabular-nums">{durationMs}ms</span>
+            <span className="text-[11px] text-ink-muted tabular-nums">{durationMs}ms</span>
           )}
         </div>
         <div className="flex items-center gap-1">
@@ -131,7 +131,7 @@ export default function PythonPreview({ files, activeFile, runKey, onConsoleMess
             type="button"
             onClick={executePython}
             disabled={running}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1D4ED8] text-white text-[11px] font-medium hover:bg-[#1E40AF] disabled:opacity-50"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-accent text-white text-[11px] font-medium hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
           >
             {running ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
             {loadingRuntime ? 'Loading Pyodide...' : running ? 'Running...' : 'Run Python'}
