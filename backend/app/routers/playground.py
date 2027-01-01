@@ -18,6 +18,7 @@ from app.schemas.schemas import (
     PlaygroundProjectUpdate,
 )
 from app.services.playground_service import (
+    PYTHON_STARTER_FILES,
     STARTER_FILES,
     detect_language,
     run_playground_agent,
@@ -68,7 +69,8 @@ def _create_project_with_starter(
     db.add(project)
     db.flush()
 
-    for path, lang, content in STARTER_FILES:
+    starter = PYTHON_STARTER_FILES if language == "python" else STARTER_FILES
+    for path, lang, content in starter:
         db.add(
             PlaygroundFile(
                 project_id=project.id,

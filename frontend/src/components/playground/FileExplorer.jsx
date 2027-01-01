@@ -40,7 +40,7 @@ export default function FileExplorer({
           type="button"
           onClick={() => setCreating((v) => !v)}
           className="p-1 rounded hover:bg-black/5 text-[#52525B] hover:text-[#18181B]"
-          title="New file (.js, .html, .css, .json)"
+          title="New file (.js, .html, .css, .json, .py)"
         >
           <Plus className="h-3.5 w-3.5" />
         </button>
@@ -53,7 +53,7 @@ export default function FileExplorer({
             autoFocus
             value={newPath}
             onChange={(e) => setNewPath(e.target.value)}
-            placeholder="app.js"
+            placeholder="app.py or script.js"
             className="flex-1 min-w-0 rounded border border-[#E6E6E2] bg-white px-2 py-1 text-[12px] focus:outline-none focus:border-[#1D4ED8]"
           />
           <button type="submit" className="p-1 text-[#15803D]" aria-label="Confirm new file">

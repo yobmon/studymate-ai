@@ -315,7 +315,7 @@ class PlaygroundProjectDetail(BaseModel):
 class PlaygroundProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=500)
-    language: str = Field(default="web", max_length=40)
+    language: Literal["web", "python"] = "web"
 
 
 class PlaygroundProjectUpdate(BaseModel):

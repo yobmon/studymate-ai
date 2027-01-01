@@ -338,3 +338,13 @@ def test_playground_projects_chat_and_agent_modes(client, monkeypatch):
     assert "calculator.js" in adata["changed_files"]
     assert adata["run_preview"] is True
     assert any(f["path"] == "calculator.js" for f in adata["files"])
+
+    # Create a Python project and verify main.py starter + .py file support
+    py_proj = client.post(
+        "/api/playground/projects",
+        headers=auth_headers(token),
+        json={"name": "Algorithms Lab", "language": "python"},
+    )
+    assert py_proj.status_code == 201, py_proj.text
+    assert py_proj.json()["language"] == "python"
+    assert any(f["path"] == "main.py" and f["language"] == "python" for f in py_proj.json()["files"])
