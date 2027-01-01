@@ -11,6 +11,7 @@ export default function ProjectManager({
 }) {
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
+  const [newLang, setNewLang] = useState('web');
   const [renaming, setRenaming] = useState(false);
   const [renameVal, setRenameVal] = useState('');
 
@@ -19,7 +20,7 @@ export default function ProjectManager({
   const handleCreate = (e) => {
     e.preventDefault();
     if (!newName.trim()) return;
-    onCreateProject(newName.trim());
+    onCreateProject(newName.trim(), newLang);
     setNewName('');
     setCreating(false);
   };
@@ -70,9 +71,17 @@ export default function ProjectManager({
             autoFocus
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder="New project name"
-            className="rounded-md border border-[#1D4ED8] px-2.5 py-1 text-[12.5px] bg-white"
+            placeholder="Project name"
+            className="rounded-md border border-[#1D4ED8] px-2.5 py-1 text-[12.5px] bg-white w-32"
           />
+          <select
+            value={newLang}
+            onChange={(e) => setNewLang(e.target.value)}
+            className="rounded-md border border-[#E6E6E2] px-2 py-1 text-[12px] bg-white"
+          >
+            <option value="web">Web</option>
+            <option value="python">Python</option>
+          </select>
           <button type="submit" className="p-1 text-[#15803D]" title="Create">
             <Check className="h-3.5 w-3.5" />
           </button>

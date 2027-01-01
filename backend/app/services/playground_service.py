@@ -13,7 +13,33 @@ from app.schemas.schemas import (
 )
 from app.services.ai_service import ai_service
 
-ALLOWED_EXTENSIONS = {".js", ".html", ".css", ".json"}
+ALLOWED_EXTENSIONS = {".js", ".html", ".css", ".json", ".py"}
+
+PYTHON_STARTER_FILES: list[tuple[str, str, str]] = [
+    (
+        "main.py",
+        "python",
+        """# Python Playground (runs in browser via Pyodide WebAssembly)
+
+def binary_search(nums, target):
+    left, right = 0, len(nums) - 1
+    while left <= right:
+        mid = (left + right) // 2
+        if nums[mid] == target:
+            return mid
+        if nums[mid] < target:
+            left = mid + 1
+        else:
+            right = mid - 1
+    return -1
+
+numbers = [2, 5, 8, 12, 16, 23, 38, 56]
+target = 23
+index = binary_search(numbers, target)
+print(f"Found {target} at index {index}")
+""",
+    ),
+]
 
 STARTER_FILES: list[tuple[str, str, str]] = [
     (
@@ -99,6 +125,7 @@ def detect_language(path: str) -> str:
         ".html": "html",
         ".css": "css",
         ".json": "json",
+        ".py": "python",
     }.get(ext, "plaintext")
 
 
@@ -113,7 +140,7 @@ def validate_file_path(raw_path: str) -> str:
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only .js, .html, .css, and .json files are supported.",
+            detail="Only .js, .html, .css, .json, and .py files are supported.",
         )
     return cleaned
 
@@ -146,7 +173,7 @@ def _format_project_context(project: PlaygroundProject, active_path: str | None,
         files_block.append(f"--- FILE: {f.path}{marker} ---\n{f.content[:6000]}")
     errors_block = "\n".join(console_errors[-10:]) if console_errors else "None"
     return (
-        f"Project: {project.name}\n"
+        f"Project: {project.name} (language={project.language})\n"
         f"Active file: {active_path or 'None'}\n"
         f"Console errors:\n{errors_block}\n\n"
         + "\n\n".join(files_block)
@@ -201,23 +228,29 @@ def run_playground_agent(
     provider: str | None,
 ) -> PlaygroundAgentResponse:
     context = _format_project_context(project, active_file_path, console_errors)
+    lang_note = (
+        "This is a Python project running in the browser via Pyodide (WebAssembly) with main.py as the entry point. "
+        "Use .py files and Python standard library modules only."
+        if project.language == "python"
+        else "This is a web project (HTML/CSS/JS). Keep index.html clean (CSS and JS files are auto-injected by the live preview)."
+    )
     system_instruction = (
         "You are StudyMate's autonomous coding agent in AGENT MODE. "
         "Analyze the student's request and existing project files, then return a list of tool actions to fulfill the request.\n"
         "Available tools:\n"
-        '- "create_file": {"tool": "create_file", "path": "index.html", "content": "full file content"}\n'
-        '- "update_file": {"tool": "update_file", "path": "script.js", "content": "full updated file content"}\n'
-        '- "delete_file": {"tool": "delete_file", "path": "old.js"}\n'
-        '- "read_file": {"tool": "read_file", "path": "styles.css"}\n'
+        '- "create_file": {"tool": "create_file", "path": "main.py", "content": "full file content"}\n'
+        '- "update_file": {"tool": "update_file", "path": "main.py", "content": "full updated file content"}\n'
+        '- "delete_file": {"tool": "delete_file", "path": "old.py"}\n'
+        '- "read_file": {"tool": "read_file", "path": "main.py"}\n'
         '- "list_files": {"tool": "list_files"}\n'
-        '- "analyze_code": {"tool": "analyze_code", "path": "script.js"}\n'
+        '- "analyze_code": {"tool": "analyze_code", "path": "main.py"}\n'
         '- "get_console_errors": {"tool": "get_console_errors"}\n'
         '- "run_project": {"tool": "run_project"}\n\n'
         "Rules:\n"
-        "- Only use .js, .html, .css, or .json paths.\n"
+        "- Only use .js, .html, .css, .json, or .py paths.\n"
+        f"- {lang_note}\n"
         "- Preserve unrelated student code when updating existing files.\n"
         "- For create_file/update_file, always provide the complete file content in 'content'.\n"
-        "- Keep index.html clean (CSS and JS files are auto-injected by the live preview).\n"
         "- Explain what you changed and why so the student learns.\n"
         'Return JSON: {"explanation": "...", "actions": [...]}'
     )

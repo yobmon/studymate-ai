@@ -4,6 +4,7 @@ import EditorToolbar from '../components/playground/EditorToolbar';
 import FileExplorer from '../components/playground/FileExplorer';
 import CodeEditor from '../components/playground/CodeEditor';
 import LivePreview from '../components/playground/LivePreview';
+import PythonPreview from '../components/playground/PythonPreview';
 import ConsolePanel from '../components/playground/ConsolePanel';
 import AIAssistant from '../components/playground/AIAssistant';
 import { getErrorMessage, playgroundApi } from '../services/api';
@@ -40,7 +41,9 @@ export default function PlaygroundPage() {
         const detail = await playgroundApi.getProject(projectId);
         setActiveProject(detail);
         setFiles(detail.files || []);
-        const first = detail.files?.find((f) => f.path === 'index.html') || detail.files?.[0];
+        const first =
+          detail.files?.find((f) => f.path === 'main.py' || f.path === 'index.html') ||
+          detail.files?.[0];
         setActiveFileId(first?.id || null);
         setConsoleLogs([]);
         setRunKey((k) => k + 1);
@@ -102,9 +105,9 @@ export default function PlaygroundPage() {
     }
   };
 
-  const handleCreateProject = async (name) => {
+  const handleCreateProject = async (name, language = 'web') => {
     try {
-      const created = await playgroundApi.createProject({ name });
+      const created = await playgroundApi.createProject({ name, language });
       setProjects((prev) => [created, ...prev]);
       setActiveProject(created);
       setFiles(created.files || []);
@@ -352,17 +355,26 @@ export default function PlaygroundPage() {
             </div>
           </div>
 
-          {/* Live Preview */}
+          {/* Live Preview / Python Runner */}
           <div className={`${mobileTab === 'preview' ? 'block' : 'hidden lg:block'} lg:col-span-3 min-h-0`}>
-            <LivePreview
-              files={files}
-              runKey={runKey}
-              onConsoleMessage={handleConsoleMessage}
-              onRefresh={() => {
-                setConsoleLogs([]);
-                setRunKey((k) => k + 1);
-              }}
-            />
+            {activeProject?.language === 'python' ? (
+              <PythonPreview
+                files={files}
+                activeFile={activeFile}
+                runKey={runKey}
+                onConsoleMessage={handleConsoleMessage}
+              />
+            ) : (
+              <LivePreview
+                files={files}
+                runKey={runKey}
+                onConsoleMessage={handleConsoleMessage}
+                onRefresh={() => {
+                  setConsoleLogs([]);
+                  setRunKey((k) => k + 1);
+                }}
+              />
+            )}
           </div>
 
           {/* AI Assistant (Chat Mode + Agent Mode) */}
